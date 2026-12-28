@@ -5,7 +5,7 @@
   python3 install.py --update           also fetch the newest SF6 Access release
   python3 install.py --mod-zip FILE     use an SF6Access.zip that is already downloaded
   python3 install.py --check            say what works and what is missing, and save a report; changes nothing
-  python3 install.py --uninstall        remove everything this installer added
+  python3 install.py --uninstall        remove everything this installer added; uninstalling the game in Steam does it too
 
 Everything goes in the home folder, the game folder and the game's Proton prefix. No sudo, no change to SteamOS and
 no change to Steam's launch options.
@@ -32,6 +32,10 @@ MOD_ZIP = "https://github.com/Ali-Bueno/sf6Access/releases/latest/download/SF6Ac
 MOD_DLL = os.path.join("reframework", "plugins", "managed", "SF6Access.dll")
 MOD_PARTS = ("dinput8.dll", "Tolk.dll", os.path.join("reframework", "plugins", "REFramework.NET.dll"), MOD_DLL)
 GENERATED = os.path.join("reframework", "plugins", "managed", "generated")
+# What REFramework and the mod write while they run. Removed only when REFramework came with this installer.
+LEFTOVERS = ("re2_framework_log*.txt", "ref_ui.ini", "reframework/data/sf6access_*",
+             "reframework/plugins/managed/SF6Access.*")
+KEPT = "sf6access_saved_places.txt"   # the World Tour places that the player saved
 GAME_LOG = "re2_framework_log.txt"
 LOG_TAIL_LINES = 400
 
@@ -40,6 +44,8 @@ JANOME_URL = ("https://files.pythonhosted.org/packages/96/76/"
 JANOME_SHA256 = "e07d16cc193f21ee8c622e2d2b04e839bd411055461e710212de31e9a983c8c6"
 
 WINE_EXIT_SECONDS = 20
+CONFIRM_SECONDS = 60            # Steam rewrites its records at times, so an uninstall is looked at twice
+CONFIRM_TRIES = 10              # while Steam still deletes the game's files
 
 
 class Stop(Exception):
@@ -111,10 +117,10 @@ def install_mod(game, record, update, mod_zip):
                 files.extract(archive, name, game, relative)
 
 
-def install_japanese():
+def install_japanese(game):
     """Janome (Apache 2.0) gives the reading of kanji. eSpeak, SteamOS's voice, has none."""
     target = os.path.join(HOME, "janome")
-    if messages.LANGUAGE != "ja" or os.path.isdir(target):
+    if (messages.LANGUAGE != "ja" and not steam.in_japanese(game)) or os.path.isdir(target):
         return
     with tempfile.TemporaryDirectory(prefix="sf6access-") as scratch:
         wheel = os.path.join(scratch, "janome.whl")
@@ -179,9 +185,11 @@ def install(options):
     print(game, windows, sep="\n")
 
     copy_own_files()
-    install_japanese()
+    install_japanese(game)
     service.pause_watch()
     record = files.Record(HOME)
+    record.data.update(game=game, prefix=windows)
+    record.save()
     install_mod(game, record, options.update, options.mod_zip)
     if not prefix.has_dotnet(windows):
         tell(messages.text("dotnet_download"))
@@ -194,7 +202,7 @@ def install(options):
     if not prefix.has_override(windows):
         prefix.add_override(windows)
     swap_tolk(game, record)
-    service.install(HOME, os.path.join(game, "Tolk.dll"), messages.LANGUAGE)
+    service.install(HOME, os.path.join(game, "Tolk.dll"), steam.manifest_in(steam.library_of(game)), messages.LANGUAGE)
 
     print(messages.text("done"), flush=True)
     if not service.speak(messages.text("done")):
@@ -207,19 +215,50 @@ def repair():
         tell(messages.text("repaired"))
 
 
-def uninstall():
+def remove_leftovers(game):
+    for pattern in LEFTOVERS:
+        for path in glob.glob(os.path.join(glob.escape(game), pattern)):
+            if os.path.basename(path) == KEPT:
+                continue
+            shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+    for folder, _, _ in os.walk(os.path.join(game, "reframework"), topdown=False):
+        if not os.listdir(folder):
+            os.rmdir(folder)
+
+
+def uninstall(goodbye="removed"):
     if not os.path.isdir(HOME):
         tell(messages.text("nothing"))
         return
-    game, windows = steam.game_folder(), steam.prefix_folder()
+    record = files.Record(HOME)
+    game, windows = record.data["game"] or steam.game_folder(), record.data["prefix"] or steam.prefix_folder()
     if windows:
         wait_until_closed(windows)
     service.remove()
-    files.Record(HOME).undo(stop_at=game)
-    if windows:
+    ours = game and os.path.join(game, GENERATED) in record.data["folders"]
+    record.undo(stop_at=game)
+    if ours and os.path.isdir(game):
+        remove_leftovers(game)
+    if game and os.path.isdir(game) and not os.listdir(game):
+        os.rmdir(game)
+    if windows and os.path.isfile(os.path.join(windows, "user.reg")):
         prefix.remove_override(windows)
-    tell(messages.text("removed"))   # first, because the voice goes too when this runs from HOME
+    tell(messages.text(goodbye))   # first, because the voice goes too when this runs from HOME
     shutil.rmtree(HOME)
+
+
+def remove_if_game_gone():
+    """systemd runs this whenever Steam's record of the game changes, which is also at every update of the game."""
+    game = files.Record(HOME).data["game"]
+    if not game or not steam.was_uninstalled(game):
+        return
+    for _ in range(CONFIRM_TRIES):
+        time.sleep(CONFIRM_SECONDS)
+        if not steam.was_uninstalled(game):
+            return
+        if not os.path.exists(os.path.join(game, steam.EXE)):
+            uninstall("game_gone")
+            return
 
 
 def last_start(game):
@@ -274,7 +313,7 @@ def check():
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     action = parser.add_mutually_exclusive_group()
-    for name in ("check", "uninstall", "repair", "update"):
+    for name in ("check", "uninstall", "repair", "update", "if-game-gone"):
         action.add_argument("--" + name, action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--mod-zip", metavar="FILE", help=argparse.SUPPRESS)
     parser.add_argument("--lang", choices=("en", "ja"), default=messages.LANGUAGE, help="language of the messages")
@@ -287,6 +326,8 @@ def main():
             uninstall()
         elif options.repair:
             repair()
+        elif options.if_game_gone:
+            remove_if_game_gone()
         else:
             install(options)
         return 0

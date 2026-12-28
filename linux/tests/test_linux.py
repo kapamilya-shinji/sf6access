@@ -223,6 +223,73 @@ class StandInGame(unittest.TestCase):
         prefix.remove_override(self.prefix)
         self.assertFalse(prefix.has_override(self.prefix))
 
+    def installed(self):
+        """An install as the installer leaves it, after one start of the game."""
+        record = files.Record(install.HOME)
+        record.data.update(game=os.path.realpath(self.game), prefix=os.path.realpath(self.prefix))
+        install.install_mod(record.data["game"], record, False, self.release())
+        install.swap_tolk(record.data["game"], record)
+        prefix.add_override(self.prefix)
+        os.makedirs(os.path.join(self.game, "reframework", "autorun"))
+        for name in ("re2_framework_log.txt", os.path.join("reframework", "plugins", "managed", "SF6Access.notices.txt")):
+            self.write(os.path.join(self.game, name), "written while playing")
+
+    def look_for_the_game(self, during_the_wait=lambda: None):
+        with mock.patch.object(install.time, "sleep", lambda seconds: during_the_wait()), \
+                mock.patch.object(service, "remove") as remove:
+            install.remove_if_game_gone()
+        return remove.called
+
+    def manifest(self):
+        return steam.manifest_in(steam.library_of(self.game))
+
+    def test_goes_with_the_game(self):
+        self.installed()
+        os.remove(self.manifest())
+        exe = os.path.join(self.game, steam.EXE)
+        self.assertTrue(self.look_for_the_game(lambda: os.path.exists(exe) and os.remove(exe)))
+        self.assertFalse(os.path.exists(self.game))
+        self.assertFalse(os.path.exists(install.HOME))
+        self.assertFalse(prefix.has_override(self.prefix))
+
+    def test_goes_with_the_game_when_steam_took_the_prefix_too(self):
+        self.installed()
+        os.remove(self.manifest())
+        os.remove(os.path.join(self.game, steam.EXE))
+        shutil.rmtree(os.path.dirname(self.prefix))
+        self.assertTrue(self.look_for_the_game())
+        self.assertFalse(os.path.exists(self.game))
+
+    def test_stays_after_an_update_a_move_or_a_missing_card(self):
+        self.installed()
+        before = self.snapshot()
+        self.assertFalse(self.look_for_the_game())                        # only the record was rewritten
+        text = self.read(self.manifest())
+        os.remove(self.manifest())
+        self.assertFalse(self.look_for_the_game(lambda: self.write(self.manifest(), text)))   # gone for a moment
+        other = os.path.join(self.home, "Steam", "steamapps", os.path.basename(self.manifest()))
+        os.rename(self.manifest(), other)
+        self.assertFalse(self.look_for_the_game())                        # moved to another library
+        os.rename(other, self.manifest())
+        self.assertEqual(self.snapshot(), before)
+        card = steam.library_of(self.game)
+        os.rename(card, card + " taken out")
+        self.assertFalse(self.look_for_the_game())
+        os.rename(card + " taken out", card)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_undoing_keeps_other_files_in_the_game_folder(self):
+        self.installed()
+        mine = os.path.join(self.game, "reframework", "autorun", "mine.lua")
+        self.write(mine, "a script of the player's own")
+        places = os.path.join(self.game, "reframework", "data", install.KEPT)
+        os.makedirs(os.path.dirname(places))
+        self.write(places, "saved in World Tour")
+        os.remove(self.manifest())
+        os.remove(os.path.join(self.game, steam.EXE))
+        self.assertTrue(self.look_for_the_game())
+        self.assertEqual(set(self.snapshot()), {mine, places})
+
     def test_the_log_tells_what_went_wrong(self):
         log = os.path.join(self.game, install.GAME_LOG)
         self.assertEqual(install.last_start(self.game)[0], install.messages.text("log_none"))

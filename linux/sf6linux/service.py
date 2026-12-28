@@ -1,4 +1,5 @@
-"""The systemd user units: the speech bridge's port, the bridge, and the watch that repairs Tolk.dll after a mod update."""
+"""The systemd user units: the speech bridge's port, the bridge, and two watches. One repairs Tolk.dll after a mod
+update, the other removes everything when the game is uninstalled in Steam."""
 import os
 import socket
 import subprocess
@@ -8,6 +9,7 @@ PORT = 13647                    # also in tolk-speechd/tolk_speechd.c and sf6acc
 CONNECT_TIMEOUT = 15            # the first connection starts the bridge, and that may start Speech Dispatcher
 SOCKET, BRIDGE = "sf6access-speech.socket", "sf6access-speech.service"
 WATCH, REPAIR = "sf6access-tolk.path", "sf6access-tolk.service"
+GAME_WATCH, REMOVAL = "sf6access-game.path", "sf6access-game.service"
 
 UNITS = {
     SOCKET: """[Unit]
@@ -41,6 +43,22 @@ Description=Puts the Speech Dispatcher Tolk.dll back
 Type=oneshot
 ExecStart={python} {home}/install.py --repair --lang {language}
 """,
+    GAME_WATCH: """[Unit]
+Description=Notices when Street Fighter 6 is uninstalled in Steam
+
+[Path]
+PathChanged={manifest_path}
+
+[Install]
+WantedBy=paths.target
+""",
+    REMOVAL: """[Unit]
+Description=Removes SF6 Access when Street Fighter 6 is gone
+
+[Service]
+Type=oneshot
+ExecStart={python} {home}/install.py --if-game-gone --lang {language}
+""",
 }
 
 
@@ -69,9 +87,10 @@ def _quoted(path):
     return '"' + path.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%").replace("$", "$$") + '"'
 
 
-def install(home, tolk, language):
+def install(home, tolk, manifest, language):
     os.makedirs(folder(), exist_ok=True)
-    values = {"port": PORT, "python": sys.executable, "language": language, "tolk_path": tolk.replace("%", "%%")}
+    values = {"port": PORT, "python": sys.executable, "language": language, "tolk_path": tolk.replace("%", "%%"),
+              "manifest_path": manifest.replace("%", "%%")}
     for name, unit in UNITS.items():
         unit = unit.replace("{home}/sf6access_speech_bridge.py", _quoted(home + "/sf6access_speech_bridge.py"))
         unit = unit.replace("{home}/install.py", _quoted(home + "/install.py"))
@@ -79,13 +98,13 @@ def install(home, tolk, language):
             f.write(unit.format(**values))
     systemctl("daemon-reload")
     systemctl("stop", BRIDGE)   # an update: the next connection starts the new version
-    for unit in (SOCKET, WATCH):
+    for unit in (SOCKET, WATCH, GAME_WATCH):
         systemctl("enable", unit)
         systemctl("restart", unit)
 
 
 def remove():
-    systemctl("disable", "--now", SOCKET, WATCH)
+    systemctl("disable", "--now", SOCKET, WATCH, GAME_WATCH)
     systemctl("stop", BRIDGE)
     for name in UNITS:
         path = os.path.join(folder(), name)

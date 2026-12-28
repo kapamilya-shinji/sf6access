@@ -38,14 +38,35 @@ def libraries():
     return found
 
 
+def manifest_in(library):
+    """Steam's record of the installed game. Steam deletes it when the game is uninstalled."""
+    return os.path.join(library, "steamapps", f"appmanifest_{APPID}.acf")
+
+
 def game_folder():
     for library in libraries():
-        manifest = os.path.join(library, "steamapps", f"appmanifest_{APPID}.acf")
-        if os.path.isfile(manifest):
-            folder = os.path.join(library, "steamapps", "common", _value(_read(manifest), "installdir") or "")
+        if os.path.isfile(manifest_in(library)):
+            folder = os.path.join(library, "steamapps", "common", _value(_read(manifest_in(library)), "installdir") or "")
             if os.path.isfile(os.path.join(folder, EXE)):
                 return folder
     return None
+
+
+def library_of(game):
+    return os.path.dirname(os.path.dirname(os.path.dirname(game)))
+
+
+def in_japanese(game):
+    """Whether Steam gives the player the Japanese game."""
+    return _value(_read(manifest_in(library_of(game))), "language") == "japanese"
+
+
+def was_uninstalled(game):
+    """True only when Steam has no record of the game anywhere. A library that isn't mounted says nothing."""
+    library = library_of(game)
+    if not os.path.isdir(os.path.join(library, "steamapps")):
+        return False
+    return not any(os.path.isfile(manifest_in(place)) for place in [library, *libraries()])
 
 
 def prefix_folder():

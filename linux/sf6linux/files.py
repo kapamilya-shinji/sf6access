@@ -49,7 +49,7 @@ class Record:
     def __init__(self, home):
         self.path = os.path.join(home, "record.json")
         self.backups = os.path.join(home, "backup")
-        self.data = {"files": {}, "folders": []}
+        self.data = {"files": {}, "folders": [], "game": None, "prefix": None}
         if os.path.isfile(self.path):
             with open(self.path, encoding="utf-8") as f:
                 self.data.update(json.load(f))
@@ -77,7 +77,7 @@ class Record:
             self.save()
 
     def undo(self, stop_at):
-        """Puts everything back and removes the folders left empty, up to stop_at (the game folder)."""
+        """Puts everything back and removes the folders left empty, below stop_at (the game folder)."""
         for path, backup in self.data["files"].items():
             if backup and os.path.exists(backup) and os.path.isdir(os.path.dirname(path)):
                 shutil.copy2(backup, path)
@@ -90,4 +90,4 @@ class Record:
             while folder and folder != stop_at and os.path.isdir(folder) and not os.listdir(folder):
                 os.rmdir(folder)
                 folder = os.path.dirname(folder)
-        self.data = {"files": {}, "folders": []}
+        self.data.update({"files": {}, "folders": []})

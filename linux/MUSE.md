@@ -1,7 +1,11 @@
 # Muse へ: Steam Deck に SF6 Access を入れる手順
 
-Shinji の Steam Deck のデスクトップモードで、Konsole からそのまま実行するための手順書です。
+Shinji の Steam Deck で、Muse がそのまま実行するための手順書です。Shinji はデスクトップモードを使わないので、入れるところから確かめるところまで Muse がやってください。
 結果は、画面を見なくても分かるように言葉で伝えてください。
+
+- インストーラーは画面を使わない。`deck` ユーザーのシェルがあれば動く。SSH からは試していない。`systemd-ok` が出ないときは、先に `export XDG_RUNTIME_DIR=/run/user/$(id -u)` を実行する。
+- デスクトップモードに切り替えたときは、終わったらゲームモードに戻す。
+- 案内の言葉はデッキの言語に合わせて出る。Shinji のデッキは英語なので英語になる。ゲームを日本語にして遊ぶときだけ、漢字の読みの辞書が要るので `--lang ja` を付けてもう一度入れる。
 
 ## 守ること
 
@@ -36,25 +40,25 @@ pgrep -fa StreetFighter6.exe || echo "ゲームは動いていない"
 ## 3. 入れる
 
 ```bash
-python3 ~/sf6access-linux/linux/install.py --lang ja; echo "rc=$?"
+python3 ~/sf6access-linux/linux/install.py; echo "rc=$?"
 ```
 
-`rc=0` で成功。`rc=1` のときは、止まった理由が最後の行に日本語で出る。理由を片付けてから同じ行をもう一度動かせば、続きから進む。
+`rc=0` で成功。`rc=1` のときは、止まった理由が最後の行に出る。理由を片付けてから同じ行をもう一度動かせば、続きから進む。
 
 GitHub からのダウンロードだけが失敗するとき: ブラウザーで作者の公式リリースの `SF6Access.zip` をダウンロードして、`--mod-zip ~/Downloads/SF6Access.zip` を付けて動かす。
 
 ## 4. 確かめる
 
 ```bash
-python3 ~/sf6access-linux/linux/install.py --check --lang ja; echo "rc=$?"
+python3 ~/sf6access-linux/linux/install.py --check; echo "rc=$?"
 ```
 
-全部「よし」なら、Shinji にゲームを起動してもらう。最初の1回は、REFramework の準備で数分黙ることがある。
+全部 `OK:` なら（`Missing:` が足りないもの）、Shinji にゲームを起動してもらう。最初の1回は、REFramework の準備で数分黙ることがある。
 起動したあとにもう一度 `--check` を動かすと、ゲームの記録から、どこまで動いたかも出る。
 
-- `.NETが動きませんでした` → `~/sf6access-report.txt` を渡す。
-- `REFrameworkの記録がまだありません`（起動したのに出る） → REFramework が読み込まれていない。Steam でゲームに使っている Proton の版も伝える。
-- `声の橋渡し役につながりませんでした` → `systemctl --user status sf6access-speech.socket sf6access-speech.service --no-pager` の結果も渡す。
+- `.NET didn't` → `~/sf6access-report.txt` を渡す。
+- `hasn't written REFramework's log yet`（起動したのに出る） → REFramework が読み込まれていない。Steam でゲームに使っている Proton の版も伝える。
+- `didn't reach the speech bridge` → `systemctl --user status sf6access-speech.socket sf6access-speech.service --no-pager` の結果も渡す。
 
 ## 5. 入る場所
 
@@ -65,6 +69,9 @@ python3 ~/sf6access-linux/linux/install.py --check --lang ja; echo "rc=$?"
 
 ## 6. 消す
 
+Steam でストリートファイター6をアンインストールすると、約1分後に、入れたものも全部自分で消えて、声で知らせる。ゲームの更新、別のライブラリへの移動、SDカードを抜いたときには消えない。
+ゲームは残して、これだけ消すときは次の行を動かす。
+
 ```bash
-python3 ~/sf6access-linux/linux/install.py --uninstall --lang ja
+python3 ~/sf6access-linux/linux/install.py --uninstall
 ```

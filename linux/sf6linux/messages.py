@@ -49,6 +49,9 @@ TEXTS = {
     "removed": (
         "SF6 Access and its speech bridge are removed. Street Fighter 6 itself and your saves were not touched.",
         "SF6 Accessと声の橋渡しを消しました。ストリートファイター6本体とセーブには触っていません。"),
+    "game_gone": (
+        "Street Fighter 6 was uninstalled, so SF6 Access removed itself too.",
+        "ストリートファイター6がアンインストールされたので、SF6 Accessも一緒に消しました。"),
     "nothing": ("Nothing is installed.", "何も入っていません。"),
     "repaired": ("Tolk.dll was replaced by an update, so the Linux version was put back.",
                  "モッドの更新でTolk.dllが入れ替わったので、Linux用に戻しました。"),
