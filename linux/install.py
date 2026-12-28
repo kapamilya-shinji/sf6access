@@ -45,6 +45,10 @@ WINE_EXIT_SECONDS = 20
 class Stop(Exception):
     """A reason, in the player's words, why the installer can't go on."""
 
+    def __init__(self, reason, aloud=True):
+        super().__init__(reason)
+        self.aloud = aloud
+
 
 def bridge_says(text, folder=HERE):
     """Speaks without the port, so it works before anything is installed."""
@@ -169,7 +173,7 @@ def install(options):
         raise Stop(messages.text("no_systemd"))
     print(messages.text("speech_test"), flush=True)
     if not bridge_says(messages.text("speech_test")):
-        raise Stop(messages.text("no_speechd"))
+        raise Stop(messages.text("no_speechd"), aloud=False)
     game, windows = find_game()
     wait_until_closed(windows)
     print(game, windows, sep="\n")
@@ -287,7 +291,7 @@ def main():
             install(options)
         return 0
     except Stop as reason:
-        tell(str(reason))
+        tell(str(reason), reason.aloud)
     except (OSError, ValueError, zipfile.BadZipFile) as error:
         tell(messages.text("unexpected", error))
     return 1

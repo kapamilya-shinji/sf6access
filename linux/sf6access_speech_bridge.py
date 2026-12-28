@@ -24,6 +24,7 @@ DEFAULT_PORT = 13647            # also in tolk-speechd/tolk_speechd.c and instal
 IDLE_EXIT_SECONDS = 60
 SPAWN_TRIES, SPAWN_WAIT = 30, 0.1
 REPLY_TIMEOUT = 5
+TEST_SECONDS = 30               # longer than any line of the installer; without working sound a line never ends
 LINE_LIMIT = 64 * 1024
 FIRST_SYSTEMD_FD = 3            # sd_listen_fds(3): SD_LISTEN_FDS_START
 CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "sf6access-speech.ini")
@@ -346,10 +347,14 @@ async def say_once(text):
     if not await speech.speak(text, False):
         return 1
     log(f"Speaking through {speech.module_for(speech.languages.of(text))}")
-    while speech.active:
+    for _ in range(int(TEST_SECONDS / 0.05)):
+        if not speech.active:
+            speech.close()
+            return 0
         await asyncio.sleep(0.05)
+    log("The line never ended: the sound output doesn't work")
     speech.close()
-    return 0
+    return 1
 
 
 def main():
