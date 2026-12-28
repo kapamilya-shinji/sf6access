@@ -44,6 +44,8 @@ Capcom's RE Engine via REFramework. This repository began as a generic RE Engine
 - [`docs/wt-soundscape.md`](docs/wt-soundscape.md) — the audio design for independent navigation: lanes
   (destination / surroundings / words / walls), cue inventory, rules, the world sonar (earcons for
   ladders, doors, shops, places; the camera-pointed "flashlight"), on-course beacons, roadmap.
+- [`linux/README.md`](linux/README.md) — Linux and Steam Deck: installer for Proton and speech through
+  Speech Dispatcher. Nothing there is used on Windows.
 
 > These docs are the durable, version-controlled record of what we learned reverse-engineering
 > SF6's UI. **When you discover something new about a screen, add it here** — don't leave it only in
