@@ -39,6 +39,16 @@ KEPT = "sf6access_saved_places.txt"   # the World Tour places that the player sa
 GAME_LOG = "re2_framework_log.txt"
 LOG_TAIL_LINES = 400
 
+# The mod reads the banners shown during a fight that this file switches on, and writes its own default when it is missing.
+NOTICES = os.path.join("reframework", "plugins", "managed", "SF6Access.notices.txt")
+NOTICE_KEYS = ("first_attack", "reversal", "throw_escape", "counter", "punish_counter", "stun", "hard_knockdown", "crush",
+               "lock", "cross_up", "forced_down", "armor_break")               # SF6Access/Hooks/BattleNoticeHooks.cs
+NOTICES_ON_IN_THE_MOD = ("hard_knockdown", "lock", "forced_down")
+NOTICES_OFF = "\n".join((
+    "# SF6 Access on Linux: banners shown during a fight. The installer starts with all of them off.",
+    "# on = read, off = silent. Changes apply without restarting the game.",
+    *(key + "=off" for key in NOTICE_KEYS), ""))
+
 JANOME_URL = ("https://files.pythonhosted.org/packages/96/76/"
               "d14c81f69a26cdab61d6401a664d254fac52edee3df2ef9986c2cbd91c9d/janome-0.6.0-py3-none-any.whl")
 JANOME_SHA256 = "e07d16cc193f21ee8c622e2d2b04e839bd411055461e710212de31e9a983c8c6"
@@ -115,6 +125,20 @@ def install_mod(game, record, update, mod_zip):
             for relative, name in members.items():
                 record.placing(os.path.join(game, relative))
                 files.extract(archive, name, game, relative)
+
+
+def quiet_fights(game, record):
+    """Starts with no battle notice read. A file that the player edited, or that is already ours, stays as it is."""
+    path = os.path.join(game, NOTICES)
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8-sig", errors="replace") as f:
+            lines = f.read().splitlines()
+        untouched = [f"{key}={'on' if key in NOTICES_ON_IN_THE_MOD else 'off'}" for key in NOTICE_KEYS]
+        if NOTICES_OFF.splitlines()[0] in lines or [line for line in lines if not line.startswith("#")] != untouched:
+            return
+    record.placing(path)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(NOTICES_OFF)
 
 
 def install_japanese(game):
@@ -202,6 +226,7 @@ def install(options):
     if not prefix.has_override(windows):
         prefix.add_override(windows)
     swap_tolk(game, record)
+    quiet_fights(game, record)
     service.install(HOME, os.path.join(game, "Tolk.dll"), steam.manifest_in(steam.library_of(game)), messages.LANGUAGE)
 
     print(messages.text("done"), flush=True)

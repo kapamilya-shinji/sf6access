@@ -67,7 +67,13 @@ python3 ~/sf6access-linux/linux/install.py --check; echo "rc=$?"
 - 橋渡し役と記録: `~/.local/share/sf6access-speech`
 - systemd: `~/.config/systemd/user/sf6access-*`
 
-## 6. 消す
+## 6. 試合中の読み上げ
+
+Shinji の希望で、試合中の表示（ハードノックダウン、ロック、強制ダウンなど）の読み上げは、最初から全部切って入れる。
+Shinji に頼まれたときだけ、ゲームのフォルダーの `reframework/plugins/managed/SF6Access.notices.txt` で、その行の `off` を `on` に変える。すぐ効く。
+ラウンドの勝ち数は読まれる。モッドに切る設定がない。
+
+## 7. 消す
 
 Steam でストリートファイター6をアンインストールすると、約1分後に、入れたものも全部自分で消えて、声で知らせる。ゲームの更新、別のライブラリへの移動、SDカードを抜いたときには消えない。
 ゲームは残して、これだけ消すときは次の行を動かす。

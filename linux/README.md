@@ -56,6 +56,12 @@ rate = 10
 `spd-say -O` lists the modules and `spd-say -o espeak-ng -L` the voices (`voice = ...`). `[readings]` corrects how a
 word is read when kanji are turned into kana. Changes count from the next start of the game.
 
+## During a fight
+
+The installer switches off the mod's battle notices (Hard Knockdown, Lock, Forced Down and the like). To hear one, change
+its `off` to `on` in `reframework/plugins/managed/SF6Access.notices.txt` in the game folder. It counts at once, and the
+installer leaves a file that you edited alone. The rounds won are still read: the mod has no switch for them.
+
 ## How it works
 
 ```

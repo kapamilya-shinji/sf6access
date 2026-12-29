@@ -290,6 +290,35 @@ class StandInGame(unittest.TestCase):
         self.assertTrue(self.look_for_the_game())
         self.assertEqual(set(self.snapshot()), {mine, places})
 
+    def test_fights_start_quiet_but_the_players_choice_stays(self):
+        record = files.Record(install.HOME)
+        install.install_mod(self.game, record, False, self.release())
+        path = os.path.join(self.game, install.NOTICES)
+        with open(os.path.join(os.path.dirname(LINUX), "SF6Access", "Hooks", "BattleNoticeHooks.cs"), encoding="utf-8") as f:
+            source = f.read()
+        for key in install.NOTICE_KEYS:
+            self.assertIn(f'"{key}"', source)
+        install.quiet_fights(self.game, record)
+        self.assertEqual(self.read(path), install.NOTICES_OFF)
+        self.assertNotIn("=on", self.read(path))
+
+        chosen = install.NOTICES_OFF
+        for key in install.NOTICES_ON_IN_THE_MOD:
+            chosen = chosen.replace(key + "=off", key + "=on")
+        self.write(path, chosen)                                  # turned on again by hand
+        install.quiet_fights(self.game, record)
+        self.assertEqual(self.read(path), chosen)
+
+        default = "\r\n".join(["# SF6Access - battle notices read aloud.", *chosen.splitlines()[2:], ""])
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            f.write(default)                                      # as the mod writes it on its first start
+        install.quiet_fights(self.game, record)
+        self.assertEqual(self.read(path), install.NOTICES_OFF)
+
+        self.write(path, default.replace("stun=off", "stun=on"))  # the mod's file, edited
+        install.quiet_fights(self.game, record)
+        self.assertIn("stun=on", self.read(path))
+
     def test_the_log_tells_what_went_wrong(self):
         log = os.path.join(self.game, install.GAME_LOG)
         self.assertEqual(install.last_start(self.game)[0], install.messages.text("log_none"))
